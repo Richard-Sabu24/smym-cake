@@ -1,0 +1,10 @@
+CREATE TABLE household_orders (
+ id TEXT PRIMARY KEY NOT NULL,
+ ward INTEGER NOT NULL CHECK(ward BETWEEN 1 AND 31),
+ customer TEXT NOT NULL,
+ address TEXT NOT NULL,
+ phone TEXT NOT NULL,
+ order_date TEXT NOT NULL,
+ quantities TEXT NOT NULL,
+ version INTEGER NOT NULL DEFAULT 1
+);
