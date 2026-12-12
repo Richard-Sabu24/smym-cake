@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Christmas Cake Book · SMYM Poonjar</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5ef;color:#173e34;font:15px system-ui}main{margin:auto;max-width:1020px;padding:20px 4% 120px}
+header,section,nav,footer div,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+header{font-weight:800;letter-spacing:1px;font-size:13px}button,input,select{font:inherit;color:inherit;background:white;border:1px solid #d8ded6;border-radius:10px;padding:10px;min-height:42px}button,select{cursor:pointer;font-weight:600}button:hover{border-color:#18654c}button:active{transform:scale(.96)}
+section{margin:20px 0;background:radial-gradient(circle at 68% 155%,#34735a,transparent 60%),#103f33;color:white;border-radius:20px;padding:28px}h1{font:normal 36px Georgia;margin:10px 0}small{display:block;font-size:12px;font-weight:600;color:#63766e}section small{color:#ffda99;letter-spacing:1.5px}section strong{font-size:29px}nav{justify-content:start;margin:16px 0}nav button{background:none;border:0}.active{background:#a63433;color:white}article{background:white;border:1px solid #e2e4db;border-radius:16px;overflow:hidden}aside{padding:16px;background:#ebefe7;display:flex;flex-wrap:wrap;gap:12px}label{display:grid;gap:5px;font-size:13px;font-weight:600;flex:1}input,select{min-width:0;width:100%;font-size:16px}.row{padding:14px 18px;border-bottom:1px solid #edf0eb;flex-wrap:nowrap}.name{flex:1}.step{display:flex;align-items:center;gap:4px}.step button{width:40px;padding:0;font-size:20px;background:#eef5ef;border:0}.step input{width:64px;text-align:center;padding:4px;appearance:textfield}input::-webkit-inner-spin-button{appearance:none}.amount{width:110px;text-align:right}footer{position:fixed;bottom:0;left:0;right:0;background:#103f33;color:white;padding:16px 5% calc(16px + env(safe-area-inset-bottom))}footer div{max-width:940px;margin:auto}footer small{color:#cfdfd7}footer strong{font-size:20px}p{line-height:1.55;font-size:14px}#warning{background:#ffe1db;color:#841b1b}details{margin-top:18px}summary{cursor:pointer} @media(max-width:600px){main{padding:12px 3% 130px}section{padding:18px;gap:6px}h1{font-size:28px}section strong{font-size:24px}section>div:first-child{width:100%}.row{padding:12px;gap:6px;font-size:14px}.entry{display:grid;grid-template-columns:1fr auto}.step{grid-row:1/3;grid-column:2}.entry .amount{text-align:left;width:auto;font-size:13px}.step input{width:52px}nav{gap:0}aside{padding:10px}footer strong{font-size:17px}}
+</style>
+<main><header>✦ SMYM POONJAR <button onclick="downloadCSV()">↓ Export CSV</button></header>
+<section><div><small>CHRISTMAS 2026</small><h1>Cake order book</h1><span id="active"></span></div><div><small>TOTAL CAKES</small><strong id="count"></strong></div><div><small>GRAND TOTAL</small><strong id="total"></strong></div></section>
+<nav id="tabs"></nav><p id="warning" role="alert"></p><article><aside id="filters"><label>Ward<select id="ward"></select></label><label>Order date<input id="day" type="date" min="1900-01-01" max="9999-12-31"></label></aside><div id="list"></div></article>
+<details open><summary>Backup & restore</summary><p>Orders stay in this browser only. Download a backup before switching devices, moving the file or clearing browser data. Restore replaces all orders.</p><button onclick="saveFile('cakes.json',JSON.stringify(db),'application/json')">↓ Backup</button> <button onclick="el('file').click()">Restore</button><input hidden id="file" type="file" accept=".json"></details></main>
+<footer><div id="bottom"></div></footer>
+<script>
+const el=id=>document.getElementById(id),key='poonjar-cake-2026-v1',money=x=>'₹'+x.toLocaleString('en-IN')
+const items=[['Classic Plum Cake',300,150],['Marble Cake',300,150],['Rich Plum Cake',350,190],['Golden Marble Delight',370,180],['Dates & Carrot Cake',400,210],['Tropical Pineapple Cake',400,210],['English Fruit Cake',420,210],['Royal Dates & Nuts Cake',420,190],['Golden Banana Cake',420]].flatMap(([name,...prices])=>prices.map((price,i)=>({name,price,g:i?350:700})))
+const wards=Array.from({length:31},(_,i)=>i+1),zero=()=>items.map(()=>0)
+let db={},tab=0,w=1,day=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'}),raw=null
+function parse(s){
+let d=JSON.parse(s)
+if(!d||Array.isArray(d)||typeof d!='object'||!Object.entries(d).every(([k,a])=>/^\d{4}-\d\d-\d\d:([1-9]|[12]\d|3[01])$/.test(k)&&new Date(k.slice(0,10)).toISOString().slice(0,10)==k.slice(0,10)&&Array.isArray(a)&&a.length===17&&a.every(n=>Number.isInteger(n)&&n>=0&&n<=99999)))throw Error()
+return d}
+try{raw=localStorage.getItem(key);db=parse(raw??'{}')}catch{el('warning').textContent='Cannot read saved orders. Check browser storage or restore a backup.'}
+function commit(next){
+try{if(localStorage.getItem(key)!==raw){alert('Orders changed in another tab. Reload first.');render();return}
+let s=JSON.stringify(next);localStorage.setItem(key,s);raw=s;db=next;el('warning').textContent=''
+}catch{el('warning').textContent='Not saved. Enable browser storage or open in Chrome.'}render()}
+const current=()=>day+':'+w
+function edit(i,n){if(!Number.isInteger(n)||n<0||n>99999){render();return}
+let a=[...(db[current()]||zero())],next={...db};a[i]=n;if(a.some(Boolean))next[current()]=a;else delete next[current()];commit(next)}
+function sum(w=0){let a=zero();for(let [k,b] of Object.entries(db))if(!w||k.endsWith(':'+w))b.forEach((n,i)=>a[i]+=n);return a}
+const qty=a=>a.reduce((s,n)=>s+n,0),cost=a=>a.reduce((s,n,i)=>s+n*items[i].price,0)
+el('ward').innerHTML=wards.map(n=>'<option value="'+n+'">Ward '+n+'</option>').join('')
+function go(t,v=w,d=day){tab=t;w=v;day=d;render();scrollTo(0,0)}
+el('ward').onchange=e=>go(0,+e.target.value)
+el('day').onchange=e=>{if(e.target.value&&e.target.validity.valid)go(0,w,e.target.value);else render()}
+function render(){
+let all=sum(),ward=sum(w),a=db[current()]||zero()
+el('ward').value=w;el('day').value=day;el('filters').style.display=tab?'none':'flex'
+el('tabs').innerHTML=['Orders','31 wards','Cakes','History'].map((s,i)=>'<button class="'+(i===tab?'active':'')+'" onclick="go('+i+')">'+s+'</button>').join('')
+el('active').textContent=wards.filter(n=>qty(sum(n))).length+' of 31 wards with orders'
+el('count').textContent=qty(all);el('total').textContent=money(cost(all))
+let html=''
+if(tab===0)html='<div class="row"><small>Enter quantities for this date only. Each change saves automatically.</small></div>'+items.map(({name,g,price},i)=>`<div class="row entry"><div class="name"><b>${name}</b><small>${g} g · ${money(price)} each</small></div><div class="step" onmousedown="if(event.target.tagName==='BUTTON')event.preventDefault()"><button aria-label="Remove ${name} ${g}" onclick="edit(${i},Number(this.nextElementSibling.value)-1)">−</button><input inputmode="numeric" aria-label="${name} ${g} g" value="${a[i]}" onfocus="this.select()" onchange="edit(${i},Number(this.value))" onkeydown="if(event.key==='Enter')this.blur()"><button aria-label="Add ${name} ${g}" onclick="edit(${i},Number(this.previousElementSibling.value)+1)">+</button></div><b class="amount">${money(a[i]*price)}</b></div>`).join('')
+if(tab===1)html=wards.map(n=>`<div class="row"><button onclick="go(0,${n})">Ward ${n} ›</button><span>${qty(sum(n))} cakes</span><b class="amount">${money(cost(sum(n)))}</b></div>`).join('')
+if(tab===2)html=items.map(({name,g,price},i)=>`<div class="row"><div class="name">${name}<small>${g} g · ${money(price)}</small></div>× ${all[i]}<b class="amount">${money(price*all[i])}</b></div>`).join('')
+if(tab===3)html=Object.keys(db).sort().reverse().map(k=>{let [d,n]=k.split(':');return `<div class="row"><button onclick="go(0,${n},'${d}')">Ward ${n} · Edit<small>${d}</small></button>${qty(db[k])} cakes<b class="amount">${money(cost(db[k]))}</b></div>`}).join('')||'<div class="row">Saved orders will appear here.</div>'
+el('list').innerHTML=html
+const block=(s,b)=>`<span><small>${s} · ${qty(b)} cakes</small><strong>${money(cost(b))}</strong></span>`
+el('bottom').innerHTML=tab?block('All wards · All dates',all):block('Selected day',a)+block('Ward '+w+' · All dates',ward)}
+function saveFile(name,data,type){let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([data],{type}));link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
+function downloadCSV(){let rows=['Date,Ward,Cake,Grams,Price INR,Quantity,Amount INR']
+for(let k of Object.keys(db).sort())db[k].forEach((n,i)=>{let {name,g,price}=items[i];if(n)rows.push([ ...k.split(':'),name,g,price,n,n*price].join(','))})
+for(let n of wards)rows.push(['Subtotal',n,'','','',qty(sum(n)),cost(sum(n))].join(','))
+rows.push('Grand total,,,,,'+qty(sum())+','+cost(sum()));saveFile('cake-orders.csv',rows.join('\r\n'),'text/csv')}
+el('file').onchange=async e=>{try{let next=parse(await e.target.files[0].text());if(confirm('Replace all orders with this backup ('+Object.keys(next).length+' ward-day entries)?'))commit(next)}catch{alert('Invalid backup')}e.target.value=''}
+window.addEventListener('storage',e=>{if(e.key===key)location.reload()});render()
+</script></html>
