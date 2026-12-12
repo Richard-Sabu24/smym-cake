@@ -14,6 +14,6 @@ Open the deployed HTTPS site, wait for Ready offline, then use Safari → Share 
 
 Select a ward and date. Use plus/minus or type a quantity and tap outside the field. Entries on different dates add together. For corrections use History → Edit. Verify the date each day.
 
-Orders stay in the browser or installed app on this device. No cloud sync. Back up JSON regularly and before removing the app or switching devices. Restore replaces all data. CSV is for reporting only.
+Use View 17 variants under Total Cakes to see totals across all wards and dates, split by cake and weight.
 
-For local development run python3 -m http.server 8000 and open http://localhost:8000/ on the same computer. Bump the cache version in sw.js for new releases.
+Orders autosave locally. Save replaces the single manual restore point for all wards on this device. Restore lets you return to it or import an older JSON file. Both replace all orders after confirmation. CSV is for reporting only. No cloud sync. Clearing site data removes orders and the restore point.

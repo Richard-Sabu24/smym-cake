@@ -1,5 +1,5 @@
 const prefix='smym-cakes:'+self.registration.scope
-const cacheName=prefix+'v1'
+const cacheName=prefix+'v2'
 const files=['./','./index.html','./app.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png']
 self.addEventListener('install',event=>event.waitUntil(
  caches.open(cacheName).then(cache=>cache.addAll(files))

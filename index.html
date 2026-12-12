@@ -14,15 +14,22 @@ button{touch-action:manipulation}input[type=date]{appearance:none;max-width:100%
 #install{font-size:13px}#install summary{font-weight:700;padding:10px 0}
 @media(display-mode:standalone){#install{display:none}}
 @media(max-width:390px){.step button{width:36px}nav button{padding:8px}footer small{font-size:11px}}
+
+#variants{display:block;color:#ffda99;background:none;border:none;padding:0;text-decoration:underline;text-underline-offset:4px}
+#tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+#save{background:#a63433;color:white;padding-inline:24px}
+#status{flex-basis:100%}#restoreBox{padding:12px;background:white;border-radius:12px}
 </style>
 <main><header>✦ SMYM POONJAR <button onclick="downloadCSV()">↓ Export CSV</button></header>
-<section><div><small>CHRISTMAS 2026</small><h1>Cake order book</h1><span id="active"></span></div><div><small>TOTAL CAKES</small><strong id="count"></strong></div><div><small>GRAND TOTAL</small><strong id="total"></strong></div></section>
+<section><div><small>CHRISTMAS 2026</small><h1>Cake order book</h1><span id="active"></span></div><div><small>TOTAL CAKES</small><strong id="count"></strong><button id="variants" onclick="go(2)">View 17 variants ›</button></div><div><small>GRAND TOTAL</small><strong id="total"></strong></div></section>
 <details id="install"><summary>Install on phone</summary>
 <p>iPhone · Open in Safari → Share → Add to Home Screen → Open as Web App → Add.</p>
 <p>Android · Open in Chrome → Menu → Add to Home screen → Install.</p>
-<p>Install before entering orders. If you already have orders, back up first and restore inside the app.</p></details>
-<small id="offline"></small><nav id="tabs"></nav><p id="warning" role="alert"></p><article><aside id="filters"><label>Ward<select id="ward"></select></label><label>Order date<input id="day" type="date" min="1900-01-01" max="9999-12-31"></label></aside><div id="list"></div></article>
-<details open><summary>Backup & restore</summary><p>Orders stay in this browser only. Download a backup before switching devices, moving the file or clearing browser data. Restore replaces all orders.</p><button onclick="saveFile('cakes.json',JSON.stringify(db),'application/json')">↓ Backup</button> <button onclick="el('file').click()">Restore</button><input hidden id="file" type="file" accept=".json"></details></main>
+<p>Install before entering orders. The installed app may use separate storage.</p></details>
+<small id="offline"></small><nav id="tabs"></nav><p id="warning" role="alert"></p><div id="tools"><button id="save" onclick="saveOrders()">Save</button><button onclick="showRestore()">Restore</button><small id="status" role="status"></small></div>
+<div hidden id="restoreBox"><button id="last" onclick="restoreLast()">Restore last save</button> <button onclick="el('file').click()">Import JSON</button><input hidden id="file" type="file" accept=".json"></div>
+<article><aside id="filters"><label>Ward<select id="ward"></select></label><label>Order date<input id="day" type="date" min="1900-01-01" max="9999-12-31"></label></aside><div id="list"></div></article>
+<p>Changes autosave on this device. Save keeps one restore point for all wards. Clearing site data removes both.</p></main>
 <footer><div id="bottom"></div></footer>
 <script>
 const el=id=>document.getElementById(id),key='poonjar-cake-2026-v1',money=x=>'₹'+x.toLocaleString('en-IN')
@@ -34,7 +41,36 @@ let d=JSON.parse(s)
 if(!d||Array.isArray(d)||typeof d!='object'||!Object.entries(d).every(([k,a])=>/^\d{4}-\d\d-\d\d:([1-9]|[12]\d|3[01])$/.test(k)&&new Date(k.slice(0,10)).toISOString().slice(0,10)==k.slice(0,10)&&Array.isArray(a)&&a.length===17&&a.every(n=>Number.isInteger(n)&&n>=0&&n<=99999)))throw Error()
 return d}
 try{raw=localStorage.getItem(key);db=parse(raw??'{}')}catch{el('warning').textContent='Cannot read saved orders. Check browser storage or restore a backup.'}
+const savedKey=key+'-manual'
+function saveOrders(){
+ try{
+  if(el('warning').textContent||localStorage.getItem(key)!==raw)return alert('Check storage or reload before saving.')
+  const time=new Date().toLocaleString('en-IN')
+  localStorage.setItem(savedKey,JSON.stringify({time,orders:db}))
+  el('status').textContent='✓ Saved all wards · '+qty(sum())+' cakes · '+time
+  el('restoreBox').hidden=true
+ }catch{alert('Could not save. Check device storage.')}
+}
+function showRestore(){
+ const box=el('restoreBox')
+ box.hidden=!box.hidden
+ if(box.hidden)return
+ let saved
+ try{saved=JSON.parse(localStorage.getItem(savedKey))}catch{}
+ el('last').disabled=!saved
+ el('last').textContent=saved?'Restore · '+saved.time:'No manual save yet'
+}
+function restoreLast(){
+ let next
+ try{next=parse(JSON.stringify(JSON.parse(localStorage.getItem(savedKey)).orders))}catch{return alert('No valid save found.')}
+ if(confirm('Replace all wards with the last manual save? Changes since then will be lost.')){
+  commit(next)
+  el('restoreBox').hidden=true
+  if(db===next)el('status').textContent='✓ Restored all wards'
+ }
+}
 function commit(next){
+el('status').textContent='' 
 try{if(localStorage.getItem(key)!==raw){alert('Orders changed in another tab. Reload first.');render();return}
 let s=JSON.stringify(next);localStorage.setItem(key,s);raw=s;db=next;el('warning').textContent=''
 }catch{el('warning').textContent='Not saved. Enable browser storage or open in Chrome.'}render()}
@@ -56,7 +92,7 @@ el('count').textContent=qty(all);el('total').textContent=money(cost(all))
 let html=''
 if(tab===0)html='<div class="row"><small>Enter quantities for this date only. Each change saves automatically.</small></div>'+items.map(({name,g,price},i)=>`<div class="row entry"><div class="name"><b>${name}</b><small>${g} g · ${money(price)} each</small></div><div class="step" onmousedown="if(event.target.tagName==='BUTTON')event.preventDefault()"><button aria-label="Remove ${name} ${g}" onclick="edit(${i},Number(this.nextElementSibling.value)-1)">−</button><input inputmode="numeric" aria-label="${name} ${g} g" value="${a[i]}" onfocus="this.select()" onchange="edit(${i},Number(this.value))" onkeydown="if(event.key==='Enter')this.blur()"><button aria-label="Add ${name} ${g}" onclick="edit(${i},Number(this.previousElementSibling.value)+1)">+</button></div><b class="amount">${money(a[i]*price)}</b></div>`).join('')
 if(tab===1)html=wards.map(n=>`<div class="row"><button onclick="go(0,${n})">Ward ${n} ›</button><span>${qty(sum(n))} cakes</span><b class="amount">${money(cost(sum(n)))}</b></div>`).join('')
-if(tab===2)html=items.map(({name,g,price},i)=>`<div class="row"><div class="name">${name}<small>${g} g · ${money(price)}</small></div>× ${all[i]}<b class="amount">${money(price*all[i])}</b></div>`).join('')
+if(tab===2)html='<div class="row"><b>Variant totals</b><small>All 31 wards · All dates</small></div>'+items.map(({name,g,price},i)=>`<div class="row"><div class="name">${name}<small>${g} g · ${money(price)}</small></div>× ${all[i]}<b class="amount">${money(price*all[i])}</b></div>`).join('')
 if(tab===3)html=Object.keys(db).sort().reverse().map(k=>{let [d,n]=k.split(':');return `<div class="row"><button onclick="go(0,${n},'${d}')">Ward ${n} · Edit<small>${d}</small></button>${qty(db[k])} cakes<b class="amount">${money(cost(db[k]))}</b></div>`}).join('')||'<div class="row">Saved orders will appear here.</div>'
 el('list').innerHTML=html
 const block=(s,b)=>`<span><small>${s} · ${qty(b)} cakes</small><strong>${money(cost(b))}</strong></span>`
@@ -66,7 +102,7 @@ function downloadCSV(){let rows=['Date,Ward,Cake,Grams,Price INR,Quantity,Amount
 for(let k of Object.keys(db).sort())db[k].forEach((n,i)=>{let {name,g,price}=items[i];if(n)rows.push([ ...k.split(':'),name,g,price,n,n*price].join(','))})
 for(let n of wards)rows.push(['Subtotal',n,'','','',qty(sum(n)),cost(sum(n))].join(','))
 rows.push('Grand total,,,,,'+qty(sum())+','+cost(sum()));saveFile('cake-orders.csv',rows.join('\r\n'),'text/csv')}
-el('file').onchange=async e=>{try{let next=parse(await e.target.files[0].text());if(confirm('Replace all orders with this backup ('+Object.keys(next).length+' ward-day entries)?'))commit(next)}catch{alert('Invalid backup')}e.target.value=''}
+el('file').onchange=async e=>{try{let next=parse(await e.target.files[0].text());if(confirm('Replace all orders with this file ('+Object.keys(next).length+' ward-day entries)?'))commit(next)}catch{alert('Invalid order file')}e.target.value=''}
 window.addEventListener('storage',e=>{if(e.key===key)location.reload()});render()
 
 if(isSecureContext && location.protocol!=='file:' && 'serviceWorker' in navigator){
